@@ -2654,14 +2654,13 @@ zv.stage.addEventListener('dblclick', e => {
 addEventListener('resize', () => { if (zoomOpen()) zoomFit(); });
 
 /* ---------- 번역 ----------
-   크롬에 들어 있는 기기 내 번역기(Translator API)로 화면에 보이는 글을 모두 바꾼다: 문서·목차는 문서 언어에서,
+   리프 자체 번역 엔진(trengine/, 외부 API·AI 없음, 인터넷 없이 동작)으로 화면에 보이는 글을 모두 바꾼다: 문서·목차는 문서 언어에서,
    메뉴·사이드바·사용법 같은 화면 글은 한국어에서 번역한다. 문서 내용은 밖으로 나가지 않고 md 파일도 바뀌지 않는다.
    코드·다이어그램·단축키 표시·파일 이름·경로는 건드리지 않는다. */
-const TR_LANGS = [['en', '영어'], ['ja', '일본어'], ['zh', '중국어(간체)'], ['zh-Hant', '중국어(번체)'], ['vi', '베트남어'], ['es', '스페인어'],
-  ['fr', '프랑스어'], ['de', '독일어'], ['ru', '러시아어'], ['th', '태국어'], ['id', '인도네시아어'], ['ko', '한국어']];
+const TR_LANGS = [['en', '영어'], ['ko', '한국어']];   // 자체 엔진이 있는 언어만. 엔진: trengine/ (흐름은 docs/translate-flow.md)
 const TR_SKIP = 'pre, code, kbd, svg, script, style, .mm, .copy, .cbar, .tcopy, .dt-bar, .anchor, .fm-k, .math';
 const TR_UI_SKIP = '#doc, #toc, pre, code, kbd, svg, script, style, textarea, .nm, #fileTag, #editName, #pathDlg .crumbs, #pathDlg .list, #searchResults, #ac';
-const TR_SCRIPT = { ko: /[가-힣]/, ja: /[぀-ヿ一-鿿]/, zh: /[一-鿿]/ };   // 원문 언어의 글자가 없는 조각(영문 용어 등)은 그대로 둔다
+const TR_SCRIPT = { ko: /[가-힣]/ };   // 원문 언어의 글자가 없는 조각(영문 용어 등)은 그대로 둔다
 const tr = { on: false, busy: 0, nodes: [], cache: new Map(), seen: new WeakSet(), obs: null, queue: new Set(), timer: 0, ui: null };
 const trBar = $('#trBar'), trState = $('#trState');
 const docSkip = n => !!n.parentElement.closest(TR_SKIP);
@@ -2738,18 +2737,13 @@ function trRestore(quiet) {
   $('#trBack').hidden = true; if (!quiet) trState.textContent = '';
 }
 trReset = () => { if (tr.on || tr.nodes.length) { trRestore(); trState.textContent = '문서를 다시 그려 원문으로 돌아왔습니다'; } };
-/* 원문 언어를 글자 종류로 바로 가늠한다. 언어 감지 모델을 기다리면 그 사이 누른 효력이 사라져
-   언어 팩 내려받기가 거부되므로(브라우저가 사용자의 누름 직후에만 허용) 기다리지 않는다 */
+/* 원문 언어를 글자 종류로 가늠한다(한국어·영어) */
 function trDetect() {
   const t = docEl.innerText.slice(0, 4000), n = re => (t.match(re) || []).length;
-  const ko = n(/[가-힣]/g), kana = n(/[぀-ヿ]/g), han = n(/[一-鿿]/g), cyr = n(/[Ѐ-ӿ]/g), lat = n(/[A-Za-z]/g);
-  if (ko >= 10 && ko * 4 >= lat) return 'ko';       // 영문 용어가 섞인 한글 문서도 한글 문서로 본다
-  if (kana >= 10) return 'ja';
-  if (han >= 10 && han * 4 >= lat) return 'zh';
-  if (cyr >= 10 && cyr * 4 >= lat) return 'ru';
-  return ko > lat ? 'ko' : 'en';
+  const ko = n(/[가-힣]/g), lat = n(/[A-Za-z]/g);
+  return ko >= 10 && ko * 4 >= lat || ko > lat ? 'ko' : 'en';      // 영문 용어가 섞인 한글 문서도 한글 문서로 본다
 }
-/* 짧은 화면 글은 기기 내 번역기가 엉뚱하게 옮기곤 해서(편집 → Compilation) 영어는 자주 쓰는 것만 손으로 정해 둔다 */
+/* 화면 글(한국어 → 영어) 단어장: 메뉴·버튼에 쓰는 말은 손으로 정해 둔다 */
 const TR_UI_EN = { '편집': 'Edit', '번역': 'Translate', '다시 읽기': 'Reload', '어둡게 보기': 'Dark mode', '밝게 보기': 'Light mode', '사용법': 'Help', '목차': 'Contents',
   '최근 파일': 'Recent files', 'HTML 파일로 저장': 'Save as HTML', '새 문서 만들기': 'New document', '자동 새로고침': 'Auto refresh', '배경 고르기': 'Background', '펫 바꾸기': 'Pets',
   '원문 보기': 'Show original', '현재 문서': 'Current document', '최근 파일 전체': 'All recent files', '현재 페이지 언어': 'Page language', '번역할 언어': 'Translate to',
@@ -2793,8 +2787,7 @@ async function trUnit(job, u, skip, my) {            // 번역 단위 하나(문
     tr.nodes.push(() => { if (u.el.isConnected) u.el.replaceChildren(...orig); }); u.el.replaceChildren(frag);
   } else for (const n of trTextNodes(u.el, skip)) await trNode(job, n, my);   // 표시가 깨진 문단: 조각 번역으로
 }
-/* 기기 내 번역기는 한 번에 한 조각씩만 처리해서(조각당 10ms 남짓) 전체 시간은 줄일 수 없다.
-   대신 지금 화면에 보이는 곳부터 번역하고, 스크롤하거나 메뉴를 열면 그쪽을 먼저 한다. 나머지는 뒤에서 이어 간다 */
+/* 지금 화면에 보이는 곳부터 번역하고, 스크롤하거나 메뉴를 열면 그쪽을 먼저 한다. 나머지는 뒤에서 이어 간다 */
 async function trSweep(tasks, my, tick) {
   const byEl = new Map(), vis = new Set(), pending = new Set(tasks);
   const io = new IntersectionObserver(es => {
@@ -2847,27 +2840,37 @@ function trWatch(my) {
   });
   tr.obs.observe(document.body, { childList: true, subtree: true, characterData: true });
 }
+// 서비스 워커: 첫 방문 때 앱 파일·vendor·번역 엔진을 캐시해 인터넷이 끊겨도 열리게 한다(sw.js 는 build-sw.py 로 생성)
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+let TR_ENGINE = null;
+async function trEngine() {                          // 처음 한 번 엔진 모듈과 영한 사전(약 1.5MB)·비속 사전·정답지·문형 틀(약 6MB)·기술 뜻을 불러 둔다
+  if (TR_ENGINE) return TR_ENGINE;
+  const get = f => fetch('trengine/' + f).then(r => { if (!r.ok) throw new Error('사전 ' + r.status); return r.json(); });
+  const [m, ko, dict, vulgar, memory, templates, tech, surface] = await Promise.all([import('./trengine/trengine.mjs'), import('./trengine/koen.mjs'), get('en-ko-dict.json'), get('en-ko-vulgar.json'),
+    get('answer-memory.json'), get('answer-templates.json'), get('en-ko-tech.json'), get('ko-en-surface.json').catch(() => null)]);
+  m.load({ dict, vulgar, memory, templates, tech });
+  ko.loadKo({ dict, memory, surface });   // surface: 한→영 마지막 안전망(남은 한글 어절 → 영어), 없으면 로마자로
+  return TR_ENGINE = { translate: m.translate, setContext: m.setContext, translateKo: ko.translateKo };   // 모듈 객체는 고칠 수 없어 감싼다
+}
 async function trRun() {
   if (edit) return trState.textContent = '편집 중에는 번역하지 않습니다';
-  if (!('Translator' in self)) return trState.textContent = '이 브라우저에는 내장 번역이 없습니다 (크롬 138 이상에서 됩니다)';
   const from = current ? $('#trFrom').value : 'ko', to = $('#trLang').value;   // 문서가 없으면 첫 화면·메뉴 글(한국어)을 번역한다
   if (!current && to === 'ko') return trState.textContent = '첫 화면은 이미 한국어입니다. 번역할 언어를 고르세요';
   if (from === to) return trState.textContent = '현재 페이지 언어와 번역할 언어가 같습니다';
   try { localStorage.setItem('mdview-tr-lang', to); } catch {}
   trRestore(true);
   const my = tr.busy;
-  // 문서용(문서 언어 → 번역할 언어)과 화면 글용(한국어 → 번역할 언어). 누른 효력이 남아 있을 때 한꺼번에 준비한다
-  const pairs = [[from, to]];
-  if (to !== 'ko' && from !== 'ko') pairs.push(['ko', to]);
-  let made;
-  try {
-    const avail = await Promise.all(pairs.map(([a, b]) => Translator.availability({ sourceLanguage: a, targetLanguage: b })));
-    if (avail[0] === 'unavailable') return trState.textContent = '이 언어 쌍은 내장 번역기가 지원하지 않습니다';
-    if (avail.some(v => v !== 'available' && v !== 'unavailable')) trState.textContent = '언어 팩을 내려받는 중… (처음 한 번만)';
-    made = await Promise.all(pairs.map(([a, b], i) => avail[i] === 'unavailable' ? null : Translator.create({ sourceLanguage: a, targetLanguage: b,
-      monitor(m) { m.addEventListener('downloadprogress', e => { if (my === tr.busy) trState.textContent = `언어 팩 내려받는 중… ${Math.round(e.loaded * 100)}%`; }); } })));
-  } catch (e) { return trState.textContent = '번역기를 준비하지 못했습니다: ' + (e.message || e.name); }
+  trState.textContent = '번역 엔진 준비 중…';
+  let eng;
+  try { eng = await trEngine(); } catch (e) { return trState.textContent = '번역 엔진을 불러오지 못했습니다: ' + (e.message || e.name); }
   if (my !== tr.busy) return;
+  eng.setContext(current ? docEl.innerText : '');      // 문서 전체 문맥(의학 문서인지 등)으로 뜻을 가른다
+  // 영어 → 한국어: trengine. 한국어 → 영어: koen(2026-11-26 첫 판). 화면 글은 단어장(TR_UI_EN)을 먼저 쓴다
+  // 서식 표시([[1]])가 든 문단은 일부러 깨뜨려 글 조각 단위 번역으로 넘긴다
+  const enKo = { translate: async t => eng.translate(t, { style: 'plain' }) };   // 영→한 엔진은 [[i]] 표시를 지킨다(못 지키면 표시가 깨져 조각 번역으로 물러난다)
+  const keep = { translate: async t => t };
+  const koEn = { translate: async t => /\[\[/.test(t) ? '\u0000' : eng.translateKo(t) };
+  const made = [from === 'en' && to === 'ko' ? enKo : from === 'ko' && to === 'en' ? koEn : keep, keep];
   const docJob = trJob(made[0], from, to);
   const uiT = to === 'ko' ? null : from === 'ko' ? made[0] : made[1];
   const uiJob = uiT ? trJob(uiT, 'ko', to, to === 'en' ? TR_UI_EN : null) : null;
@@ -3600,8 +3603,8 @@ const FAQ = [
     <li>붙여넣은 글이나 사본은 저장할 때 경로를 물어봅니다. 다른 PC 공개 중에는 편집·저장이 막혀 있습니다.</li></ul>`],
   ['문서 기능', '그림이나 표를 크게 볼 수 있나요?', `본문의 그림이나 표를 마우스로 누르면 화면 가득 크게 열립니다. 휠이나 오른쪽 위 <b>+ −</b> 로 확대·축소하고, 끌어서 옮기고,
     두 번 누르면 화면 맞춤과 2배 사이를 오갑니다. <kbd>Esc</kbd> 나 바깥 빈 곳을 누르면 닫힙니다. 표 안의 글자를 드래그해 고르거나 링크를 누를 때는 열리지 않습니다.`],
-  ['문서 기능', '다른 언어로 번역해서 볼 수 있나요?', `오른쪽 위 메뉴(≡)의 <b>번역</b>을 누르고 <b>현재 페이지 언어</b>(자동으로 골라 둡니다)와 <b>번역할 언어</b>를 확인한 뒤 <b>번역</b>을 누르세요. 크롬에 들어 있는 번역기를 써서 문서 내용이 밖으로 나가지 않습니다.
-    처음 쓰는 언어는 언어 팩을 한 번 내려받습니다. 문서와 목차뿐 아니라 메뉴·사이드바 같은 화면 글도 함께 바뀝니다. md 파일은 그대로이며 코드·다이어그램·파일 이름은 번역하지 않습니다. 두 언어 사이의 맞바꾸기 버튼으로 방향을 뒤집을 수 있습니다. <b>원문 보기</b>로 되돌립니다.
+  ['문서 기능', '다른 언어로 번역해서 볼 수 있나요?', `오른쪽 위 메뉴(≡)의 <b>번역</b>을 누르고 <b>현재 페이지 언어</b>(자동으로 골라 둡니다)와 <b>번역할 언어</b>를 확인한 뒤 <b>번역</b>을 누르세요. 리프 자체 번역 엔진이 번역해서 인터넷이 없어도 되고 문서 내용이 밖으로 나가지 않습니다.
+    영어 → 한국어, 한국어 → 영어 문서 번역을 지원합니다(인터넷 없이 리프 안 번역 엔진으로 번역합니다. 한국어 → 영어는 첫 판이라 어색한 곳이 많습니다). 문서와 목차뿐 아니라 메뉴·사이드바 같은 화면 글도 함께 바뀝니다. md 파일은 그대로이며 코드·다이어그램·파일 이름은 번역하지 않습니다. 두 언어 사이의 맞바꾸기 버튼으로 방향을 뒤집을 수 있습니다. <b>원문 보기</b>로 되돌립니다.
     번역된 상태에서 <b>HTML 파일로 저장</b>을 하면 번역된 내용이 저장됩니다.`],
   ['문서 기능', 'HTML 파일로 바꾸려면요?', `오른쪽 위 메뉴(≡)에서 <b>HTML 파일로 저장</b>을 누르세요.
     <ul><li>저장할 폴더와 파일 이름을 고르는 창이 뜹니다. 처음에는 지금 문서가 있는 폴더(없으면 다운로드)를 보여 주고, 이미 있는 이름이면 덮어쓸지 묻습니다.</li>

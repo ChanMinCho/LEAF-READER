@@ -5,7 +5,10 @@ Copyright (c) 2026 ChanMinCho. All rights reserved.
 GitHub 에서 코드를 보거나 포크할 수 있다는 것은 위 권리를 허락한다는 뜻이 아닙니다.
 
 vendor/ 의 외부 라이브러리와 글꼴은 각자의 라이선스를 따릅니다. THIRD_PARTY_NOTICES.md 를 보세요.
+trengine/ 의 번역 데이터 파일은 출처 데이터의 조건을 따릅니다. en-ko-dict.json·en-ko-vulgar.json 은 CC BY-SA 4.0 입니다. THIRD_PARTY_NOTICES.md 를 보세요.
 
 All rights reserved. No license is granted to use, copy, modify, distribute, or create derivative works
 of this repository without prior written permission. Third-party components in vendor/ are licensed
 under their own terms; see THIRD_PARTY_NOTICES.md.
+Translation data files in trengine/ follow the terms of their sources; trengine/en-ko-dict.json and
+trengine/en-ko-vulgar.json are licensed under CC BY-SA 4.0. See THIRD_PARTY_NOTICES.md.

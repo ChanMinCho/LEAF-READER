@@ -16,6 +16,35 @@ This project bundles the following third-party software in `vendor/`.
 | docx-preview | 0.4.1 | Apache-2.0 | `vendor/docx/docx-preview.min.js` (full text: `vendor/docx/LICENSE-docx-preview`) |
 | JSZip | 3.10.1 | MIT (dual-licensed MIT or GPLv3; used under MIT) | `vendor/docx/jszip.min.js` (full text: `vendor/docx/LICENSE-jszip.markdown`) |
 
+
+## Translation engine data (`trengine/`)
+
+The offline translation engine in `trengine/` ships data files derived from the third-party sources below.
+The engine code (`*.mjs`) is covered by `LICENSE`. The data files keep the terms of their sources as stated here.
+
+| File | Derived from | License of the file |
+|---|---|---|
+| `trengine/en-ko-dict.json` | English Wiktionary and Korean Wiktionary entries, via the kaikki.org extracts (Tatsu Ylonen, wiktextract). Sense order adjusted with word-frequency counts from OpenSubtitles | **CC BY-SA 4.0** (share-alike, from Wiktionary) |
+| `trengine/en-ko-vulgar.json` | Vulgar/offensive senses from English and Korean Wiktionary (kaikki.org extracts), plus word-frequency counts from OpenSubtitles | **CC BY-SA 4.0** (share-alike, from Wiktionary) |
+| `trengine/answer-memory.json`, `trengine/answer-templates.json` | Sentence pairs from Tatoeba (CC BY 2.0 FR) and translatewiki.net (CC BY 3.0), obtained through OPUS | CC BY 2.0 FR / CC BY 3.0 (attribution below) |
+| `trengine/en-ko-tech.json` | Word-level correspondence counts from translatewiki.net (CC BY 3.0) and from the KDE4, GNOME and Ubuntu translation corpora (OPUS). No source sentences are included | Word-pair statistics; attribution below |
+| `trengine/ko-en-surface.json` | Word-level correspondence counts from OpenSubtitles, TED2020 and QED (OPUS). No source sentences are included | Word-pair statistics; attribution below |
+
+These two files (`en-ko-dict.json`, `en-ko-vulgar.json`) are licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International License (https://creativecommons.org/licenses/by-sa/4.0/),
+as an exception to the "All rights reserved" notice in `LICENSE`. You may reuse them under those terms.
+
+### Attribution
+
+- Wiktionary (https://www.wiktionary.org/), Wikimedia Foundation and contributors, CC BY-SA 4.0. Machine-readable extracts from kaikki.org (https://kaikki.org/), Tatu Ylonen, "Wiktextract: Wiktionary as Machine-Readable Structured Data", LREC 2022.
+- Tatoeba (https://tatoeba.org/), Tatoeba contributors, CC BY 2.0 FR.
+- translatewiki.net (https://translatewiki.net/), translatewiki.net contributors, CC BY 3.0.
+- OPUS (https://opus.nlpl.eu/): J. Tiedemann, "Parallel Data, Tools and Interfaces in OPUS", LREC 2012. Corpora used through OPUS: Tatoeba, translatewiki, KDE4, GNOME, Ubuntu, OpenSubtitles, TED2020, QED.
+- OpenSubtitles (http://www.opensubtitles.org/): P. Lison and J. Tiedemann, "OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles", LREC 2016. Only word-frequency counts are used; no subtitle text is included.
+- TED2020: N. Reimers and I. Gurevych, "Making Monolingual Sentence Embeddings Multilingual using Knowledge Distillation", EMNLP 2020. TED talk translations are by TED and the TED Translators community. Only word-frequency counts are used; no talk text is included.
+- QED: A. Abdelali et al., "The AMARA Corpus: Building Parallel Language Resources for the Educational Domain", LREC 2014. Only word-frequency counts are used; no lecture text is included.
+- KDE, GNOME and Ubuntu translations: the respective projects' translator communities. Only word-frequency counts are used; no translation strings are included.
+
 ---
 
 ## marked — MIT License
