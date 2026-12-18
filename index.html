@@ -2667,13 +2667,17 @@ zv.stage.addEventListener('dblclick', e => {
 addEventListener('resize', () => { if (zoomOpen()) zoomFit(); });
 
 /* ---------- 번역 ----------
-   리프 자체 번역 엔진(trengine/, 외부 API·AI 없음, 인터넷 없이 동작)으로 화면에 보이는 글을 모두 바꾼다: 문서·목차는 문서 언어에서,
+   로컬 리프는 자체 번역 엔진(trengine/, 외부 API·AI 없음, 인터넷 없이 동작)으로, 웹 버전(STATIC)은 크롬에 들어 있는
+   기기 내 번역기(Translator API)로 화면에 보이는 글을 모두 바꾼다: 문서·목차는 문서 언어에서,
    메뉴·사이드바·사용법 같은 화면 글은 한국어에서 번역한다. 문서 내용은 밖으로 나가지 않고 md 파일도 바뀌지 않는다.
    코드·다이어그램·단축키 표시·파일 이름·경로는 건드리지 않는다. */
-const TR_LANGS = [['en', '영어'], ['ko', '한국어']];   // 자체 엔진이 있는 언어만. 엔진: trengine/ (흐름은 docs/translate-flow.md)
+const TR_LANGS = STATIC   // 웹 버전: 크롬 내장 번역기 언어. 로컬: 자체 엔진이 있는 언어만(엔진 trengine/, 흐름은 docs/translate-flow.md)
+  ? [['en', '영어'], ['ja', '일본어'], ['zh', '중국어(간체)'], ['zh-Hant', '중국어(번체)'], ['vi', '베트남어'], ['es', '스페인어'],
+     ['fr', '프랑스어'], ['de', '독일어'], ['ru', '러시아어'], ['th', '태국어'], ['id', '인도네시아어'], ['ko', '한국어']]
+  : [['en', '영어'], ['ko', '한국어']];
 const TR_SKIP = 'pre, code, kbd, svg, script, style, .mm, .copy, .cbar, .tcopy, .dt-bar, .anchor, .fm-k, .math';
 const TR_UI_SKIP = '#doc, #toc, pre, code, kbd, svg, script, style, textarea, .nm, #fileTag, #editName, #pathDlg .crumbs, #pathDlg .list, #searchResults, #ac';
-const TR_SCRIPT = { ko: /[가-힣]/ };   // 원문 언어의 글자가 없는 조각(영문 용어 등)은 그대로 둔다
+const TR_SCRIPT = { ko: /[가-힣]/, ja: /[぀-ヿ一-鿿]/, zh: /[一-鿿]/ };   // 원문 언어의 글자가 없는 조각(영문 용어 등)은 그대로 둔다
 const tr = { on: false, busy: 0, nodes: [], cache: new Map(), seen: new WeakSet(), obs: null, queue: new Set(), timer: 0, ui: null };
 const trBar = $('#trBar'), trState = $('#trState');
 const docSkip = n => !!n.parentElement.closest(TR_SKIP);
@@ -2750,11 +2754,19 @@ function trRestore(quiet) {
   $('#trBack').hidden = true; if (!quiet) trState.textContent = '';
 }
 trReset = () => { if (tr.on || tr.nodes.length) { trRestore(); trState.textContent = '문서를 다시 그려 원문으로 돌아왔습니다'; } };
-/* 원문 언어를 글자 종류로 가늠한다(한국어·영어) */
+/* 원문 언어를 글자 종류로 바로 가늠한다. 로컬(자체 엔진)은 한국어·영어만, 웹 버전은 일본어·중국어·러시아어도 본다.
+   웹 버전에서 언어 감지 모델을 기다리면 그 사이 누른 효력이 사라져 언어 팩 내려받기가 거부되므로 기다리지 않는다 */
 function trDetect() {
   const t = docEl.innerText.slice(0, 4000), n = re => (t.match(re) || []).length;
   const ko = n(/[가-힣]/g), lat = n(/[A-Za-z]/g);
-  return ko >= 10 && ko * 4 >= lat || ko > lat ? 'ko' : 'en';      // 영문 용어가 섞인 한글 문서도 한글 문서로 본다
+  if (ko >= 10 && ko * 4 >= lat) return 'ko';       // 영문 용어가 섞인 한글 문서도 한글 문서로 본다
+  if (STATIC) {
+    const kana = n(/[぀-ヿ]/g), han = n(/[一-鿿]/g), cyr = n(/[Ѐ-ӿ]/g);
+    if (kana >= 10) return 'ja';
+    if (han >= 10 && han * 4 >= lat) return 'zh';
+    if (cyr >= 10 && cyr * 4 >= lat) return 'ru';
+  }
+  return ko > lat ? 'ko' : 'en';
 }
 /* 화면 글(한국어 → 영어) 단어장: 메뉴·버튼에 쓰는 말은 손으로 정해 둔다 */
 const TR_UI_EN = { '편집': 'Edit', '번역': 'Translate', '다시 읽기': 'Reload', '어둡게 보기': 'Dark mode', '밝게 보기': 'Light mode', '사용법': 'Help', '목차': 'Contents',
@@ -2867,23 +2879,39 @@ async function trEngine() {                          // 처음 한 번 엔진 �
 }
 async function trRun() {
   if (edit) return trState.textContent = '편집 중에는 번역하지 않습니다';
+  if (STATIC && !('Translator' in self)) return trState.textContent = '이 브라우저에는 내장 번역이 없습니다 (크롬 138 이상에서 됩니다)';
   const from = current ? $('#trFrom').value : 'ko', to = $('#trLang').value;   // 문서가 없으면 첫 화면·메뉴 글(한국어)을 번역한다
   if (!current && to === 'ko') return trState.textContent = '첫 화면은 이미 한국어입니다. 번역할 언어를 고르세요';
   if (from === to) return trState.textContent = '현재 페이지 언어와 번역할 언어가 같습니다';
   try { localStorage.setItem('mdview-tr-lang', to); } catch {}
   trRestore(true);
   const my = tr.busy;
-  trState.textContent = '번역 엔진 준비 중…';
-  let eng;
-  try { eng = await trEngine(); } catch (e) { return trState.textContent = '번역 엔진을 불러오지 못했습니다: ' + (e.message || e.name); }
-  if (my !== tr.busy) return;
-  eng.setContext(current ? docEl.innerText : '');      // 문서 전체 문맥(의학 문서인지 등)으로 뜻을 가른다
-  // 영어 → 한국어: trengine. 한국어 → 영어: koen(2026-11-26 첫 판). 화면 글은 단어장(TR_UI_EN)을 먼저 쓴다
-  // 서식 표시([[1]])가 든 문단은 일부러 깨뜨려 글 조각 단위 번역으로 넘긴다
-  const enKo = { translate: async t => eng.translate(t, { style: 'plain' }) };   // 영→한 엔진은 [[i]] 표시를 지킨다(못 지키면 표시가 깨져 조각 번역으로 물러난다)
-  const keep = { translate: async t => t };
-  const koEn = { translate: async t => /\[\[/.test(t) ? '\u0000' : eng.translateKo(t) };
-  const made = [from === 'en' && to === 'ko' ? enKo : from === 'ko' && to === 'en' ? koEn : keep, keep];
+  let made;
+  if (STATIC) {
+    // 웹 버전: 문서용(문서 언어 → 번역할 언어)과 화면 글용(한국어 → 번역할 언어). 누른 효력이 남아 있을 때 한꺼번에 준비한다
+    const pairs = [[from, to]];
+    if (to !== 'ko' && from !== 'ko') pairs.push(['ko', to]);
+    try {
+      const avail = await Promise.all(pairs.map(([a, b]) => Translator.availability({ sourceLanguage: a, targetLanguage: b })));
+      if (avail[0] === 'unavailable') return trState.textContent = '이 언어 쌍은 내장 번역기가 지원하지 않습니다';
+      if (avail.some(v => v !== 'available' && v !== 'unavailable')) trState.textContent = '언어 팩을 내려받는 중… (처음 한 번만)';
+      made = await Promise.all(pairs.map(([a, b], i) => avail[i] === 'unavailable' ? null : Translator.create({ sourceLanguage: a, targetLanguage: b,
+        monitor(m) { m.addEventListener('downloadprogress', e => { if (my === tr.busy) trState.textContent = `언어 팩 내려받는 중… ${Math.round(e.loaded * 100)}%`; }); } })));
+    } catch (e) { return trState.textContent = '번역기를 준비하지 못했습니다: ' + (e.message || e.name); }
+    if (my !== tr.busy) return;
+  } else {
+    trState.textContent = '번역 엔진 준비 중…';
+    let eng;
+    try { eng = await trEngine(); } catch (e) { return trState.textContent = '번역 엔진을 불러오지 못했습니다: ' + (e.message || e.name); }
+    if (my !== tr.busy) return;
+    eng.setContext(current ? docEl.innerText : '');      // 문서 전체 문맥(의학 문서인지 등)으로 뜻을 가른다
+    // 영어 → 한국어: trengine. 한국어 → 영어: koen(2026-11-26 첫 판). 화면 글은 단어장(TR_UI_EN)을 먼저 쓴다
+    // 서식 표시([[1]])가 든 문단은 일부러 깨뜨려 글 조각 단위 번역으로 넘긴다
+    const enKo = { translate: async t => eng.translate(t, { style: 'plain' }) };   // 영→한 엔진은 [[i]] 표시를 지킨다(못 지키면 표시가 깨져 조각 번역으로 물러난다)
+    const keep = { translate: async t => t };
+    const koEn = { translate: async t => /\[\[/.test(t) ? '\u0000' : eng.translateKo(t) };
+    made = [from === 'en' && to === 'ko' ? enKo : from === 'ko' && to === 'en' ? koEn : keep, keep];
+  }
   const docJob = trJob(made[0], from, to);
   const uiT = to === 'ko' ? null : from === 'ko' ? made[0] : made[1];
   const uiJob = uiT ? trJob(uiT, 'ko', to, to === 'en' ? TR_UI_EN : null) : null;
