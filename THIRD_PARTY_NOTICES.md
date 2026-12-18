@@ -7,6 +7,7 @@ This project bundles the following third-party software in `vendor/`.
 | marked | 12.0.2 | MIT | `vendor/marked.min.js` |
 | highlight.js | 11.9.0 | BSD-3-Clause | `vendor/highlight.min.js`, `vendor/hl-light.css`, `vendor/hl-dark.css` |
 | mermaid | 11.4.1 | MIT | `vendor/mermaid.min.js` |
+| DOMPurify (bundled inside mermaid) | 3.2.1 | Apache-2.0 OR MPL-2.0 (used under Apache-2.0) | inside `vendor/mermaid.min.js` (its `@license` header is kept in the file) |
 | KaTeX | 0.16.11 | MIT | `vendor/katex/` (full text: `vendor/katex/LICENSE`) |
 | Galmuri | — | SIL Open Font License 1.1 | `vendor/galmuri/` (full text: `vendor/galmuri/ofl.md`) |
 | PDF.js (pdfjs-dist) | 6.5.438 | Apache-2.0 | `vendor/pdf/pdf.min.mjs`, `vendor/pdf/pdf.worker.min.mjs`, `vendor/pdf/cmaps/`, `vendor/pdf/standard_fonts/`, `vendor/pdf/wasm/` (full text: `vendor/pdf/LICENSE-pdfjs`; bundled data licenses in `vendor/pdf/cmaps/LICENSE`, `vendor/pdf/standard_fonts/LICENSE_*`, `vendor/pdf/wasm/LICENSE_*`) |
@@ -26,7 +27,7 @@ The engine code (`*.mjs`) is covered by `LICENSE`. The data files keep the terms
 |---|---|---|
 | `trengine/en-ko-dict.json` | English Wiktionary and Korean Wiktionary entries, via the kaikki.org extracts (Tatsu Ylonen, wiktextract). Sense order adjusted with word-frequency counts from OpenSubtitles | **CC BY-SA 4.0** (share-alike, from Wiktionary) |
 | `trengine/en-ko-vulgar.json` | Vulgar/offensive senses from English and Korean Wiktionary (kaikki.org extracts), plus word-frequency counts from OpenSubtitles | **CC BY-SA 4.0** (share-alike, from Wiktionary) |
-| `trengine/answer-memory.json`, `trengine/answer-templates.json` | Sentence pairs from Tatoeba (CC BY 2.0 FR) and translatewiki.net (CC BY 3.0), obtained through OPUS | CC BY 2.0 FR / CC BY 3.0 (attribution below) |
+| `trengine/answer-memory.json`, `trengine/answer-templates.json` | Sentence pairs from Tatoeba (CC BY 2.0 FR) and translatewiki.net (CC BY 3.0), obtained through OPUS. **Modified**: pairs are grouped by Korean speech level (plain / casual / polite); in `answer-templates.json` the English side is lowercased and tokenized and numbers are replaced with `{N}` placeholders | CC BY 2.0 FR / CC BY 3.0 (attribution below) |
 | `trengine/en-ko-tech.json` | Word-level correspondence counts from translatewiki.net (CC BY 3.0) and from the KDE4, GNOME and Ubuntu translation corpora (OPUS). No source sentences are included | Word-pair statistics; attribution below |
 | `trengine/ko-en-surface.json` | Word-level correspondence counts from OpenSubtitles, TED2020 and QED (OPUS). No source sentences are included | Word-pair statistics; attribution below |
 
